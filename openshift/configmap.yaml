@@ -1,0 +1,12 @@
+# openshift/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flask-cicd-config
+  labels:
+    app: flask-cicd-app
+data:
+  APP_ENV:     "production"
+  APP_VERSION: "1.0.0"
+  LOG_LEVEL:   "INFO"
+  PORT:        "8080"

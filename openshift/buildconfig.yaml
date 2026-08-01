@@ -1,0 +1,84 @@
+# openshift/buildconfig.yaml
+# ─────────────────────────────────────────
+# BuildConfig tells OpenShift:
+# WHERE to get code (GitHub)
+# HOW to build (Docker/S2I)
+# WHERE to push image (ImageStream)
+
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: flask-cicd-app
+  labels:
+    app: flask-cicd-app
+spec:
+
+  # ─────────────────────────────
+  # SOURCE: Where to get code
+  # ─────────────────────────────
+  source:
+    type: Git
+    git:
+      uri: https://github.com/murthychiluka/openshift-cicd.git
+      ref: main
+    # If private repo:
+    # sourceSecret:
+    #   name: github-secret
+
+  # ─────────────────────────────
+  # STRATEGY: How to build
+  # ─────────────────────────────
+  strategy:
+    type: Docker
+    dockerStrategy:
+      # Path to Dockerfile
+      dockerfilePath: Dockerfile
+      # Build args
+      buildArgs:
+        - name: APP_VERSION
+          value: "1.0.0"
+      # Force pull base image
+      forcePull: true
+      # No cache for fresh build
+      noCache: false
+
+  # ─────────────────────────────
+  # OUTPUT: Where to push image
+  # ─────────────────────────────
+  output:
+    to:
+      kind: ImageStreamTag
+      name: flask-cicd-app:latest
+
+  # ─────────────────────────────
+  # RESOURCES: Build resources
+  # ─────────────────────────────
+  resources:
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+  # ─────────────────────────────
+  # TRIGGERS: When to build
+  # ─────────────────────────────
+  triggers:
+    # Build when config changes
+    - type: ConfigChange
+
+    # Build when base image changes
+    - type: ImageChange
+      imageChange: {}
+
+    # Build when GitHub pushes
+    - type: GitHub
+      github:
+        secret: github-webhook-secret
+
+  # ─────────────────────────────
+  # POST BUILD: Run after build
+  # ─────────────────────────────
+  postCommit:
+    # Run tests after build!
+    script: |
+      pip install pytest pytest-flask &&
+      python -m pytest tests/ -v

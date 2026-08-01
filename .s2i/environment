@@ -1,0 +1,5 @@
+# .s2i/environment
+APP_FILE=app.py
+APP_MODULE=app:app
+APP_PORT=8080
+GUNICORN_CMD_ARGS="--workers=2 --bind=0.0.0.0:8080"

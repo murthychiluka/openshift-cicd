@@ -1,0 +1,151 @@
+# openshift/deploymentconfig.yaml
+# ─────────────────────────────────────────
+# DeploymentConfig manages:
+# How many pods to run
+# How to update (Rolling/Recreate)
+# When to deploy (ImageChange trigger)
+
+apiVersion: apps.openshift.io/v1
+kind: DeploymentConfig
+metadata:
+  name: flask-cicd-app
+  labels:
+    app: flask-cicd-app
+spec:
+
+  # Number of pods
+  replicas: 2
+
+  # Which pods to manage
+  selector:
+    app: flask-cicd-app
+    deploymentconfig: flask-cicd-app
+
+  # ─────────────────────────────
+  # STRATEGY: How to deploy
+  # ─────────────────────────────
+  strategy:
+    type: Rolling
+    rollingParams:
+      # Allow 1 extra pod during update
+      maxSurge: 1
+      # Keep all pods available
+      maxUnavailable: 0
+      # Timeout for deployment
+      timeoutSeconds: 600
+      # Wait between pod updates
+      intervalSeconds: 1
+      updatePeriodSeconds: 1
+      # Run hooks before/after deploy
+      pre:
+        failurePolicy: Abort
+        execNewPod:
+          containerName: flask-cicd-app
+          command:
+            - echo
+            - "Pre-deployment hook running..."
+      post:
+        failurePolicy: Ignore
+        execNewPod:
+          containerName: flask-cicd-app
+          command:
+            - echo
+            - "Post-deployment hook running..."
+
+  # ─────────────────────────────
+  # TRIGGERS: When to deploy
+  # ─────────────────────────────
+  triggers:
+    # Deploy when config changes
+    - type: ConfigChange
+
+    # Deploy when image changes
+    - type: ImageChange
+      imageChangeParams:
+        automatic: true
+        containerNames:
+          - flask-cicd-app
+        from:
+          kind: ImageStreamTag
+          name: flask-cicd-app:latest
+
+  # ─────────────────────────────
+  # POD TEMPLATE
+  # ─────────────────────────────
+  template:
+    metadata:
+      labels:
+        app: flask-cicd-app
+        deploymentconfig: flask-cicd-app
+    spec:
+      containers:
+        - name: flask-cicd-app
+
+          # Image from ImageStream
+          image: flask-cicd-app:latest
+
+          # Port
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+
+          # Environment from ConfigMap
+          envFrom:
+            - configMapRef:
+                name: flask-cicd-config
+            - secretRef:
+                name: flask-cicd-secret
+
+          # Extra env vars
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+
+          # Resource limits
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu:    "100m"
+            limits:
+              memory: "256Mi"
+              cpu:    "500m"
+
+          # Liveness probe
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds:       10
+            timeoutSeconds:      5
+            failureThreshold:    3
+
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds:       5
+            timeoutSeconds:      3
+            failureThreshold:    3
+
+          # Startup probe
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            failureThreshold:    30
+            periodSeconds:       10
+
+      # Restart policy
+      restartPolicy: Always
+
+      # Grace period
+      terminationGracePeriodSeconds: 30
